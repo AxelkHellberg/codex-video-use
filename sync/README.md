@@ -9,6 +9,8 @@ pushing; changing it after the push leaves fresh clones at the old checkpoint.
 2. Run `.venv/bin/codex-video-use-sync scan --json`, inspect the changed upstream
    files, and adapt relevant behavior. A scan can also be resolved by a documented
    decision to exclude a change that does not apply to this Codex toolkit.
+   Renamed files appear as both the removed path and the added path, so mappings
+   for either location remain eligible for review.
 3. Run `.venv/bin/codex-video-use-sync validate` and `git diff --check`. Only after
    these pass, prepare the checkpoint using the full upstream SHA from the scan:
 

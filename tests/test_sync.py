@@ -87,6 +87,81 @@ def test_changed_paths_reports_git_failure(tmp_path: Path) -> None:
         changed_paths(tmp_path, None, "HEAD")
 
 
+@pytest.mark.parametrize("rename_detection", ["true", "false"])
+@pytest.mark.parametrize(
+    ("old_name", "new_name", "expected_groups"),
+    [
+        ("helpers/render.py", "archive/render.py", ["rendering"]),
+        ("archive/render.py", "helpers/render.py", ["rendering"]),
+        ("helpers/transcribe.py", "helpers/render.py", ["transcription", "rendering"]),
+        ("skills/manim-video/café\r\n.md ", "archive/café\r\n.md ", ["rendering"]),
+    ],
+)
+def test_changed_paths_keeps_both_sides_of_renames(
+    tmp_path: Path, rename_detection: str, old_name: str, new_name: str,
+    expected_groups: list[str],
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    run(["git", "init", "-b", "main"], cwd=repo, quiet=True)
+    run(["git", "config", "diff.renames", rename_detection], cwd=repo, quiet=True)
+    old_path = repo / old_name
+    old_path.parent.mkdir(parents=True)
+    old_path.write_text("helper implementation\n", encoding="utf-8")
+    previous_sha = _commit(repo, "initial helper")
+    new_path = repo / new_name
+    new_path.parent.mkdir(parents=True, exist_ok=True)
+    old_path.rename(new_path)
+    current_sha = _commit(repo, "move helper")
+
+    paths = changed_paths(repo, previous_sha, current_sha)
+
+    assert sorted(paths) == sorted([old_name, new_name])
+    mapping = {"mappings": [
+        {"name": "transcription", "upstream_paths": ["helpers/transcribe.py"]},
+        {"name": "rendering", "upstream_paths": ["helpers/render.py", "skills/manim-video/**"]},
+    ]}
+    assert [group["name"] for group in classify_changes(paths, mapping)] == expected_groups
+
+
+def test_scan_classifies_both_rename_groups_without_changing_checkpoint(tmp_path: Path) -> None:
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    run(["git", "init", "-b", "main"], cwd=upstream, quiet=True)
+    (upstream / "helpers").mkdir()
+    (upstream / "helpers/transcribe.py").write_text("helper implementation\n", encoding="utf-8")
+    previous_sha = _commit(upstream, "initial helper")
+    (upstream / "helpers/transcribe.py").rename(upstream / "helpers/render.py")
+    current_sha = _commit(upstream, "move helper")
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    run(["git", "init", "-b", "main"], cwd=repo_root, quiet=True)
+    run(["git", "config", "diff.renames", "true"], cwd=repo_root, quiet=True)
+    state_path = repo_root / "state.json"
+    map_path = repo_root / "map.yaml"
+    write_json(state_path, {
+        "upstream_repo": str(upstream),
+        "tracked_branch": "main",
+        "last_synced_sha": previous_sha,
+    })
+    write_yaml(map_path, {"mappings": [
+        {"name": "transcription", "upstream_paths": ["helpers/transcribe.py"]},
+        {"name": "rendering", "upstream_paths": ["helpers/render.py"]},
+    ]})
+    original_state = state_path.read_bytes()
+
+    payload = scan(repo_root, state_path=state_path, map_path=map_path)
+
+    assert payload["status"] == "changes_detected"
+    assert payload["current_upstream_sha"] == current_sha
+    assert sorted(payload["changed_paths"]) == ["helpers/render.py", "helpers/transcribe.py"]
+    assert {group["name"]: group["matches"] for group in payload["relevant_groups"]} == {
+        "transcription": ["helpers/transcribe.py"],
+        "rendering": ["helpers/render.py"],
+    }
+    assert state_path.read_bytes() == original_state
+
+
 @pytest.mark.parametrize("initial_scan", [True, False])
 def test_scan_classifies_unusual_filenames_without_changing_checkpoint(tmp_path: Path, initial_scan: bool) -> None:
     upstream = tmp_path / "upstream"

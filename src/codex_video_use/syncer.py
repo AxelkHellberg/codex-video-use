@@ -31,7 +31,8 @@ def upstream_head(repo_root: Path, branch: str) -> str:
 
 def changed_paths(repo_root: Path, previous_sha: str | None, current_sha: str) -> list[str]:
     if previous_sha:
-        args = ["diff", "--name-only", "-z", previous_sha, current_sha]
+        # A mapped path moved elsewhere still needs review as a removal.
+        args = ["diff", "--no-renames", "--name-only", "-z", previous_sha, current_sha]
     else:
         args = ["ls-tree", "-r", "--name-only", "-z", current_sha]
     # Keep raw NUL-delimited output: text mode also changes CR/LF in filenames.
