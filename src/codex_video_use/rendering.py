@@ -294,7 +294,10 @@ def build_master_srt(edl: dict[str, Any], edit_dir: Path, output_path: Path) -> 
             out_start = offset + (local_start - float(segment["start"]))
             out_end = offset + (local_end - float(segment["start"]))
             if out_end <= out_start:
-                out_end = out_start + 0.35
+                out_end = min(
+                    out_start + 0.35,
+                    offset + float(segment["end"]) - float(segment["start"]),
+                )
             text = " ".join(str(item["text"]).strip() for item in chunk).upper()
             cues.append((out_start, out_end, text))
         offset += float(segment["end"]) - float(segment["start"])
