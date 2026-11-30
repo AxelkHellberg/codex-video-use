@@ -143,9 +143,12 @@ def _default_transcript_path(video: Path) -> Path | None:
 def _silence_windows(words: list[dict], start: float, end: float, threshold: float = 0.4) -> list[tuple[float, float]]:
     result = []
     cursor = start
-    for word in words:
-        if word.get("type") == "spacing":
-            continue
+    # Stored transcript order need not match time order, especially across speakers.
+    covered_words = sorted(
+        (word for word in words if word.get("type") != "spacing"),
+        key=lambda word: float(word.get("start", start)),
+    )
+    for word in covered_words:
         word_start = max(start, float(word.get("start", start)))
         if word_start - cursor >= threshold:
             result.append((cursor, word_start))
