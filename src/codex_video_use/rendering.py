@@ -213,12 +213,15 @@ def _source_map(edl: dict[str, Any], edit_dir: Path) -> dict[str, Path]:
 
 
 def _chunk_words(words: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    """Create readable, short caption phrases from timestamped transcript words."""
-    usable_words = [
-        word
-        for word in words
-        if word.get("type") == "word" and str(word.get("text") or "").strip()
-    ]
+    """Create readable, short caption phrases in stable timestamp order."""
+    usable_words = sorted(
+        (
+            word
+            for word in words
+            if word.get("type") == "word" and str(word.get("text") or "").strip()
+        ),
+        key=lambda word: float(word.get("start", 0.0)),
+    )
     chunks: list[list[dict[str, Any]]] = []
     current: list[dict[str, Any]] = []
     for index, word in enumerate(usable_words):
