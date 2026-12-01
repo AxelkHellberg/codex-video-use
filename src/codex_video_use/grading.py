@@ -26,6 +26,10 @@ def apply_grade(input_path: Path, output_path: Path, *, filter_string: str) -> P
         "-y",
         "-i",
         str(input_path),
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a?",
     ]
     if vf:
         command += ["-vf", vf]

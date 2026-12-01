@@ -134,6 +134,11 @@ codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/
 codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/edit/final.mp4 --build-subtitles
 ```
 
+Grading exports use the first video stream and preserve every audio track by
+stream copy, including alternate languages or separate microphone recordings.
+Videos without audio are also supported. Choose an output container compatible
+with the source audio codecs; grading does not transcode the audio.
+
 Scan upstream:
 
 ```bash
