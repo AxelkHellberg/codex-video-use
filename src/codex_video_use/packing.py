@@ -35,12 +35,13 @@ def _flush_phrase(bucket: list[dict[str, Any]], speaker: str | None) -> dict[str
 
 
 def group_words(words: list[dict[str, Any]], *, silence_threshold: float = 0.5) -> list[dict[str, Any]]:
+    """Group words in stable timestamp order without changing the input transcript."""
     phrases: list[dict[str, Any]] = []
     current: list[dict[str, Any]] = []
     current_speaker: str | None = None
     covered_end: float | None = None
 
-    for word in words:
+    for word in sorted(words, key=lambda word: float(word.get("start", 0.0))):
         kind = word.get("type", "word")
         if kind == "spacing":
             gap = float(word.get("end", 0.0)) - float(word.get("start", 0.0))

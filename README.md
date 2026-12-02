@@ -121,6 +121,10 @@ Pack transcripts:
 codex-video-use-pack --edit-dir /path/to/my-footage/edit
 ```
 
+Packed phrases follow word start times even when transcript entries are stored
+out of order. Entries with equal start times retain their relative order, and
+the original transcript JSON is unchanged.
+
 Build a decision image:
 
 ```bash
