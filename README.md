@@ -30,6 +30,12 @@ It is designed around a simple idea:
 - `ffmpeg` and `ffprobe`
 - An ElevenLabs API key in `.env` or the environment as `ELEVENLABS_API_KEY`
 
+The process environment takes precedence over `.env` files, including an
+explicitly empty value (which fails the required-key check). If the variable is
+unset, transcription looks for it in the footage directory, current working
+directory, then repository `.env`, in that order. Unset the environment variable
+to use a file value.
+
 Optional:
 
 - `yt-dlp` if you want to pull reference footage

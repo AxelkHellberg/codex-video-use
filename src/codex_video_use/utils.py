@@ -73,6 +73,9 @@ def write_yaml(path: Path, payload: Any) -> None:
 
 
 def load_env_value(key: str, *, search_root: Path | None = None) -> str | None:
+    value = os.environ.get(key)
+    if value is not None:
+        return value
     candidates = []
     if search_root:
         candidates.append(search_root / ".env")
@@ -88,7 +91,7 @@ def load_env_value(key: str, *, search_root: Path | None = None) -> str | None:
             current_key, value = stripped.split("=", 1)
             if current_key.strip() == key:
                 return value.strip().strip('"').strip("'")
-    return os.environ.get(key)
+    return None
 
 
 def ffprobe_json(path: Path) -> dict[str, Any]:
