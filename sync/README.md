@@ -18,6 +18,10 @@ pushing; changing it after the push leaves fresh clones at the old checkpoint.
 
    `last_result: validated` describes the local review and validation. The command
    does not validate files or claim that GitHub received a push.
+   Both `checkpoint` and `record` require a full 40-character hexadecimal commit
+   SHA. Branch names, abbreviated hashes, and malformed values are rejected
+   before reading or changing the state file. This checks the identifier's
+   format; use the reviewed upstream SHA from the scan to identify the commit.
 4. Stage only the intended adaptations and `sync/upstream-state.json`, review the
    staged diff, and commit them together. For an excluded upstream change, the
    checkpoint and its review note are sufficient; do not manufacture source edits.
