@@ -220,13 +220,28 @@ def render_timeline_image(
 
         label_top = 430
         draw.text((40, label_top), "Words in range", fill=FG, font=label_font)
+        word_labels = []
+        required_width = canvas.width
         for word in words:
             if word.get("type") != "word":
                 continue
             text = str(word.get("text", "")).strip()
             if not text:
                 continue
-            x = strip_left + int(((float(word["start"]) - start) / span) * (strip_right - strip_left))
+            label_start = max(start, float(word["start"]))
+            x = strip_left + int(((label_start - start) / span) * (strip_right - strip_left))
+            word_labels.append((x, text))
+            right = draw.textbbox((x, label_top + 24), text, font=body_font)[2]
+            required_width = max(required_width, right + 40)
+
+        if required_width > canvas.width:
+            # Keep timestamp anchors while making room for every trailing glyph.
+            expanded = Image.new("RGB", (required_width, canvas.height), BG)
+            expanded.paste(canvas, (0, 0))
+            canvas = expanded
+            draw = ImageDraw.Draw(canvas, "RGBA")
+
+        for x, text in word_labels:
             draw.text((x, label_top + 24), text, fill=ACCENT, font=body_font)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
