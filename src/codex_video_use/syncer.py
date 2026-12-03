@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -90,7 +91,21 @@ def scan(repo_root: Path, *, state_path: Path, map_path: Path) -> dict[str, Any]
     }
 
 
+def _validate_checkpoint_sha(sha: str) -> str:
+    if not isinstance(sha, str) or re.fullmatch(r"[0-9a-fA-F]{40}", sha) is None:
+        raise ValueError("Use a full 40-character hexadecimal commit SHA from the upstream scan.")
+    return sha.lower()
+
+
+def _parse_checkpoint_sha(value: str) -> str:
+    try:
+        return _validate_checkpoint_sha(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
 def record_result(state_path: Path, *, sha: str, result: str) -> dict[str, Any]:
+    sha = _validate_checkpoint_sha(sha)
     state = read_state(state_path)
     state["last_checked_sha"] = sha
     if result == "success":
@@ -107,6 +122,7 @@ def record_checkpoint(state_path: Path, *, sha: str, note: str) -> dict[str, Any
     This records local validation, not a successful push. Commit this file with
     the adapted files so a fresh clone does not repeat already reviewed changes.
     """
+    sha = _validate_checkpoint_sha(sha)
     state = read_state(state_path)
     state["last_checked_sha"] = sha
     state["last_synced_sha"] = sha
@@ -135,12 +151,12 @@ def build_sync_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("--json", action="store_true")
 
     checkpoint_parser = subparsers.add_parser("checkpoint")
-    checkpoint_parser.add_argument("--sha", required=True)
+    checkpoint_parser.add_argument("--sha", required=True, type=_parse_checkpoint_sha)
     checkpoint_parser.add_argument("--note", required=True)
     checkpoint_parser.add_argument("--json", action="store_true")
 
     record_parser = subparsers.add_parser("record")
-    record_parser.add_argument("--sha", required=True)
+    record_parser.add_argument("--sha", required=True, type=_parse_checkpoint_sha)
     record_parser.add_argument("--result", choices=["success", "failure"], required=True)
     record_parser.add_argument("--json", action="store_true")
     return parser
