@@ -72,6 +72,7 @@ def test_render_preview_and_timeline(tmp_path: Path) -> None:
     video_streams = [stream for stream in info["streams"] if stream["codec_type"] == "video"]
     assert video_streams
     timeline = edit_dir / "verify" / "timeline.png"
-    render_timeline_image(preview, 0.0, 1.0, output_path=timeline, transcript_path=transcripts / "demo.json")
+    # Audio encoding can leave the first video frame slightly after time zero.
+    render_timeline_image(preview, 0.1, 1.0, output_path=timeline, transcript_path=transcripts / "demo.json")
     assert timeline.exists()
 

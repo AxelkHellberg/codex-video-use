@@ -127,6 +127,14 @@ Build a decision image:
 codex-video-use-timeline-view /path/to/my-footage/clip.mp4 12.0 18.0 -o /path/to/my-footage/edit/verify/cut-01.png
 ```
 
+The timeline range must fit within the available video interval. Times are
+relative to the container start, as with FFmpeg input seeking. A delayed video
+stream cannot supply frames before it starts; its end is its start offset plus
+its duration. The first video stream's duration is used when available, with
+container duration as a fallback. Inputs without a video stream or a known
+finite positive interval are rejected. If stream duration is unavailable,
+container duration can overestimate the video end when another stream is longer.
+
 Render from an EDL:
 
 ```bash
