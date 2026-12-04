@@ -16,7 +16,7 @@ def test_duration_prefers_video_stream_then_container(monkeypatch, stream, conta
     monkeypatch.setattr(timeline, "run", lambda command, **kw: CompletedProcess(
         command, 0, stdout=json.dumps({"streams": [{"duration": stream}],
                                       "format": {"duration": container}})))
-    assert timeline._timeline_video_duration(Path("source.mkv")) == expected
+    assert timeline._timeline_video_bounds(Path("source.mkv")) == (0.0, expected)
 
 
 @pytest.mark.parametrize("metadata", [
@@ -28,12 +28,12 @@ def test_no_video_or_unknown_duration_stops(monkeypatch, metadata):
     monkeypatch.setattr(timeline, "run", lambda command, **kw: CompletedProcess(
         command, 0, stdout=json.dumps(metadata)))
     with pytest.raises(ValueError, match="video stream|video duration"):
-        timeline._timeline_video_duration(Path("source.mkv"))
+        timeline._timeline_video_bounds(Path("source.mkv"))
 
 
 @pytest.mark.parametrize("start,end", [(0, 2), (1, 2), (2, 3)])
 def test_range_beyond_video_fails_before_extraction(tmp_path, monkeypatch, start, end):
-    monkeypatch.setattr(timeline, "_timeline_video_duration", lambda path: 1.0, raising=False)
+    monkeypatch.setattr(timeline, "_timeline_video_bounds", lambda path: (0.0, 1.0), raising=False)
     monkeypatch.setattr(timeline, "_extract_frames", lambda *a: pytest.fail("frame extraction started"))
     monkeypatch.setattr(timeline, "_extract_waveform", lambda *a: pytest.fail("audio extraction started"))
     output = tmp_path / "new" / "timeline.png"

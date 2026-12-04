@@ -157,23 +157,41 @@ def _silence_windows(words: list[dict], start: float, end: float, threshold: flo
     return result
 
 
-def _timeline_video_duration(video: Path) -> float:
+def _timeline_video_bounds(video: Path) -> tuple[float, float]:
     result = run(
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-         "stream=duration:format=duration", "-of", "json", str(video)],
+         "stream=duration,start_time:format=duration,start_time", "-of", "json", str(video)],
         capture_output=True, quiet=True,
     )
     metadata = json.loads(result.stdout)
     streams = metadata.get("streams") or []
     if not streams:
         raise ValueError("timeline input must contain a video stream")
-    for value in (streams[0].get("duration"), metadata.get("format", {}).get("duration")):
+
+    def finite_number(value) -> float | None:
         try:
-            duration = float(value)
+            number = float(value)
         except (TypeError, ValueError):
-            continue
-        if math.isfinite(duration) and duration > 0:
-            return duration
+            return None
+        return number if math.isfinite(number) else None
+
+    stream, container = streams[0], metadata.get("format") or {}
+    # Input -ss seeks relative to the container start, not the video start.
+    container_start = finite_number(container.get("start_time")) or 0.0
+    video_start = finite_number(stream.get("start_time"))
+    if video_start is None:
+        video_start = container_start
+    offset = video_start - container_start
+    first_video_time = max(0.0, offset)
+    for value, duration_offset in (
+        (stream.get("duration"), offset),
+        (container.get("duration"), 0.0),
+    ):
+        duration = finite_number(value)
+        if duration is not None and duration > 0:
+            endpoint = duration + duration_offset
+            if math.isfinite(endpoint) and endpoint > first_video_time:
+                return first_video_time, endpoint
     raise ValueError("could not determine a finite positive video duration")
 
 
@@ -190,9 +208,12 @@ def render_timeline_image(
         raise ValueError("timeline range must be finite and satisfy 0 <= start < end")
     if isinstance(frame_count, bool) or not isinstance(frame_count, int) or frame_count < 1:
         raise ValueError("frame_count must be a positive integer")
-    duration = _timeline_video_duration(video)
-    if start >= duration or end > duration:
-        raise ValueError(f"timeline range exceeds video duration ({duration:g}s)")
+    video_start, video_end = _timeline_video_bounds(video)
+    # FFprobe prints times to microsecond precision; allow its rounding.
+    if start + 0.000001 < video_start or start >= video_end or end > video_end + 0.000001:
+        raise ValueError(
+            f"timeline range lies outside video duration interval ({video_start:g}–{video_end:g}s)"
+        )
     with tempfile.TemporaryDirectory() as temp_dir_name:
         temp_dir = Path(temp_dir_name)
         frame_paths = _extract_frames(video, start, end, frame_count, temp_dir)
