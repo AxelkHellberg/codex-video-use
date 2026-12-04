@@ -88,6 +88,11 @@ def _extract_waveform(video: Path, start: float, end: float, samples: int = 1400
                 "1",
                 "-ar",
                 "16000",
+                # Keep decoded samples on the requested interval's clock. WAV
+                # drops timestamps, so fill delayed starts and early endings
+                # before dividing the PCM into timeline buckets.
+                "-af",
+                "aresample=async=1:first_pts=0,apad",
                 "-c:a",
                 "pcm_s16le",
                 str(wav_path),

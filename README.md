@@ -127,6 +127,9 @@ Build a decision image:
 codex-video-use-timeline-view /path/to/my-footage/clip.mp4 12.0 18.0 -o /path/to/my-footage/edit/verify/cut-01.png
 ```
 
+Waveforms retain audio timing within the selected range, including silence
+before a delayed audio stream starts or after a shorter audio stream ends.
+
 Render from an EDL:
 
 ```bash
