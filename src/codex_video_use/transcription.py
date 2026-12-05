@@ -97,6 +97,8 @@ def count_audio_tracks(source: Path) -> int:
 
 
 def extract_audio_track(source: Path, *, audio_track: int, output_path: Path) -> None:
+    # WAV has no packet timestamps: keep leading gaps in the samples themselves
+    # so provider timestamps remain relative to the source media's start.
     run(
         [
             "ffmpeg",
@@ -110,6 +112,8 @@ def extract_audio_track(source: Path, *, audio_track: int, output_path: Path) ->
             "1",
             "-ar",
             "16000",
+            "-af",
+            "aresample=async=1:first_pts=0",
             "-c:a",
             "pcm_s16le",
             str(output_path),
