@@ -137,6 +137,10 @@ codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/
 `--build-subtitles` requires a transcript JSON for every source selected by the
 EDL segments. Transcribe those sources first, or use `--no-subtitles` to render
 without captions. Missing transcripts stop the render before media processing.
+When a transcript records source path, size or modification-time metadata, those
+values must still match the selected media. Stale transcripts stop the render
+before media processing; transcribe changed or replaced footage again. Legacy
+and manually prepared transcripts without source metadata remain supported.
 
 Scan upstream:
 

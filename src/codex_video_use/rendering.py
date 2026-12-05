@@ -267,6 +267,40 @@ def _srt_time(seconds: float) -> str:
     return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
 
 
+def _check_transcript_source(transcript: Path, source: Path, source_key: str) -> None:
+    payload = load_json(transcript)
+    fields = ("source_path", "source_size", "source_mtime_ns")
+    if not any(field in payload for field in fields):
+        return  # Legacy and manually prepared transcripts may omit provenance.
+
+    def reject(reason: str) -> None:
+        raise SystemExit(
+            f"transcript for source '{source_key}' is stale or incompatible "
+            f"({transcript}: {reason}). Transcribe this source again before using "
+            "--build-subtitles, or use --no-subtitles."
+        )
+
+    try:
+        resolved_source = source.resolve()
+        stat = resolved_source.stat()
+    except OSError:
+        reject("source is unavailable")
+        return
+    if "source_path" in payload:
+        recorded = payload["source_path"]
+        if not isinstance(recorded, str) or not recorded:
+            reject("invalid source_path metadata")
+        try:
+            same_source = Path(recorded).is_absolute() and Path(recorded).resolve() == resolved_source
+        except (OSError, ValueError):
+            same_source = False
+        if not same_source:
+            reject("source_path does not match the selected media")
+    for field, actual in (("source_size", stat.st_size), ("source_mtime_ns", stat.st_mtime_ns)):
+        if field in payload and (type(payload[field]) is not int or payload[field] != actual):
+            reject(f"{field} does not match the selected media")
+
+
 def _transcript_paths_for_segments(
     segments: list[dict[str, Any]], sources: dict[str, Path], edit_dir: Path,
 ) -> dict[str, Path]:
@@ -281,6 +315,7 @@ def _transcript_paths_for_segments(
         ]))
         for candidate in candidates:
             if candidate.is_file():
+                _check_transcript_source(candidate, sources[source], source)
                 paths[source] = candidate
                 break
         else:
