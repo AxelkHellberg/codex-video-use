@@ -115,6 +115,13 @@ Transcribe a folder:
 codex-video-use-transcribe-batch /path/to/my-footage
 ```
 
+Audio extraction preserves leading timestamp gaps as silence, so returned word
+times stay aligned with the source media even when the selected audio track
+starts later than the video. Times are relative to the container's start.
+Existing cached transcripts retain their timestamps. To correct an older
+delayed-track transcript, back up and remove its generated transcript JSON before
+transcribing that source again.
+
 Pack transcripts:
 
 ```bash
