@@ -339,6 +339,9 @@ def extract_segment(
         "-vf",
         vf,
         "-af",
+        # Materialize timestamp gaps and early endings as silence before fades
+        # and concatenation; loudness filters otherwise collapse missing audio.
+        "aresample=async=1:first_pts=0,apad,"
         f"afade=t=in:st=0:d=0.03,afade=t=out:st={fade_out_start:.3f}:d=0.03",
         "-c:v",
         "libx264",

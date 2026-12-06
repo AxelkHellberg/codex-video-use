@@ -134,6 +134,11 @@ codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/
 codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/edit/final.mp4 --build-subtitles
 ```
 
+Rendered segments use 48 kHz stereo audio, with silence for video-only sources.
+Timestamp gaps and early audio endings are filled with silence through each
+segment's requested duration, keeping later speech aligned after concatenation
+and loudness normalization. Source audio is downmixed when necessary.
+
 Scan upstream:
 
 ```bash
