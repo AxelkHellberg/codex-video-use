@@ -507,7 +507,7 @@ def composite_output(
         y = _overlay_expression(overlay.get("y"), "0")
         next_label = f"[v{index}]"
         filter_parts.append(
-            f"{current}[ov{index}]overlay={x}:{y}:enable='between(t,{start:.3f},{end:.3f})'{next_label}"
+            f"{current}[ov{index}]overlay={x}:{y}:enable='gte(t,{start})*lt(t,{end})'{next_label}"
         )
         current = next_label
 

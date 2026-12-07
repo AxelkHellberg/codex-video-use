@@ -134,6 +134,11 @@ codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/
 codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/edit/final.mp4 --build-subtitles
 ```
 
+Overlay timing includes `start` and excludes `start + duration`. An overlay at
+1 second with a duration of 1 second is visible on frames from 1 second up to,
+but not including, 2 seconds. Adjacent overlays therefore do not share their
+boundary frame.
+
 Scan upstream:
 
 ```bash
