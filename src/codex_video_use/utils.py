@@ -60,6 +60,32 @@ def load_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def transcript_source_mismatch(payload: dict[str, Any], source: Path) -> str | None:
+    """Check recorded provenance while retaining legacy/manual transcripts."""
+    fields = ("source_path", "source_size", "source_mtime_ns")
+    if not any(field in payload for field in fields):
+        return None
+    try:
+        resolved_source = source.resolve()
+        stat = resolved_source.stat()
+    except OSError:
+        return "source is unavailable"
+    if "source_path" in payload:
+        recorded = payload["source_path"]
+        if not isinstance(recorded, str) or not recorded:
+            return "invalid source_path metadata"
+        try:
+            same_source = Path(recorded).is_absolute() and Path(recorded).resolve() == resolved_source
+        except (OSError, ValueError):
+            same_source = False
+        if not same_source:
+            return "source_path does not match the selected media"
+    for field, actual in (("source_size", stat.st_size), ("source_mtime_ns", stat.st_mtime_ns)):
+        if field in payload and (type(payload[field]) is not int or payload[field] != actual):
+            return f"{field} does not match the selected media"
+    return None
+
+
 def write_json(path: Path, payload: Any) -> None:
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

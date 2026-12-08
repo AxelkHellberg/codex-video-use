@@ -127,6 +127,12 @@ Build a decision image:
 codex-video-use-timeline-view /path/to/my-footage/clip.mp4 12.0 18.0 -o /path/to/my-footage/edit/verify/cut-01.png
 ```
 
+Timeline transcripts with recorded source path, size or modification-time metadata
+must match the selected footage. Stale or incompatible transcripts stop before
+media processing and leave an existing timeline image intact. Transcribe changed
+or replaced footage again. Manually prepared transcripts without source metadata
+remain supported.
+
 Render from an EDL:
 
 ```bash
