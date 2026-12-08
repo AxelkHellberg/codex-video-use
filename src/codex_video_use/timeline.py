@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from .utils import load_json, run
+from .utils import load_json, run, transcript_source_mismatch
 
 
 BG = (18, 18, 24)
@@ -112,10 +112,19 @@ def _extract_waveform(video: Path, start: float, end: float, samples: int = 1400
         wav_path.unlink(missing_ok=True)
 
 
-def _words_in_range(transcript_path: Path | None, start: float, end: float) -> list[dict]:
+def _words_in_range(
+    transcript_path: Path | None, start: float, end: float, *, source: Path | None = None,
+) -> list[dict]:
     if transcript_path is None or not transcript_path.exists():
         return []
     payload = load_json(transcript_path)
+    if source is not None:
+        reason = transcript_source_mismatch(payload, source)
+        if reason:
+            raise SystemExit(
+                f"transcript is stale or incompatible ({transcript_path}: {reason}). "
+                "Transcribe this source again before building its timeline."
+            )
     words = []
     for word in payload.get("words", []):
         word_start = word.get("start")
@@ -164,12 +173,12 @@ def render_timeline_image(
     transcript_path: Path | None = None,
     frame_count: int = 10,
 ) -> Path:
+    resolved_transcript = transcript_path or _default_transcript_path(video)
+    words = _words_in_range(resolved_transcript, start, end, source=video)
     with tempfile.TemporaryDirectory() as temp_dir_name:
         temp_dir = Path(temp_dir_name)
         frame_paths = _extract_frames(video, start, end, frame_count, temp_dir)
         waveform = _extract_waveform(video, start, end)
-        resolved_transcript = transcript_path or _default_transcript_path(video)
-        words = _words_in_range(resolved_transcript, start, end)
         silences = _silence_windows(words, start, end)
 
         header_font = _font(20)

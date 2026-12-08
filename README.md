@@ -127,12 +127,26 @@ Build a decision image:
 codex-video-use-timeline-view /path/to/my-footage/clip.mp4 12.0 18.0 -o /path/to/my-footage/edit/verify/cut-01.png
 ```
 
+Timeline transcripts with recorded source path, size or modification-time metadata
+must match the selected footage. Stale or incompatible transcripts stop before
+media processing and leave an existing timeline image intact. Transcribe changed
+or replaced footage again. Manually prepared transcripts without source metadata
+remain supported.
+
 Render from an EDL:
 
 ```bash
 codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/edit/preview.mp4 --preview --build-subtitles
 codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/edit/final.mp4 --build-subtitles
 ```
+
+`--build-subtitles` requires a transcript JSON for every source selected by the
+EDL segments. Transcribe those sources first, or use `--no-subtitles` to render
+without captions. Missing transcripts stop the render before media processing.
+When a transcript records source path, size or modification-time metadata, those
+values must still match the selected media. Stale transcripts stop the render
+before media processing; transcribe changed or replaced footage again. Legacy
+and manually prepared transcripts without source metadata remain supported.
 
 Scan upstream:
 
