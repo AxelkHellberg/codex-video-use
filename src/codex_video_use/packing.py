@@ -105,13 +105,19 @@ def pack_edit_dir(edit_dir: Path, *, silence_threshold: float = 0.5, output: Pat
     transcript_files = sorted(transcripts_dir.glob("*.json"))
     if not transcript_files:
         raise SystemExit(f"no transcripts found in {transcripts_dir}")
+    destination = output or (edit_dir / "takes_packed.md")
+    resolved_destination = destination.resolve()
+    for path in transcript_files:
+        if resolved_destination == path.resolve() or (destination.exists() and destination.samefile(path)):
+            raise SystemExit(
+                f"packed output {destination} aliases source transcript {path}; choose another output path"
+            )
     items = []
     for path in transcript_files:
         payload = load_json(path)
         phrases = group_words(payload.get("words", []), silence_threshold=silence_threshold)
         duration = float(payload.get("duration_seconds") or (phrases[-1]["end"] if phrases else 0.0))
         items.append((path.stem, duration, phrases))
-    destination = output or (edit_dir / "takes_packed.md")
     destination.write_text(
         render_packed_markdown(items, silence_threshold=silence_threshold) + "\n",
         encoding="utf-8",
