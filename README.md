@@ -121,6 +121,9 @@ Pack transcripts:
 codex-video-use-pack --edit-dir /path/to/my-footage/edit
 ```
 
+Use `-o /path/to/packed.md` for a custom destination. Packing rejects output paths
+that refer to a selected transcript JSON, including symbolic and hard links.
+
 Build a decision image:
 
 ```bash
