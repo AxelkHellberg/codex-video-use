@@ -127,6 +127,12 @@ Build a decision image:
 codex-video-use-timeline-view /path/to/my-footage/clip.mp4 12.0 18.0 -o /path/to/my-footage/edit/verify/cut-01.png
 ```
 
+The timeline waveform uses the transcript's `source_audio_track` (a zero-based
+index among audio streams), including when the transcript is discovered
+next to the footage. Without this metadata or a transcript, it uses audio track
+zero, matching the transcription default. Invalid or unavailable track indices
+stop before media extraction and leave an existing timeline image intact.
+
 Render from an EDL:
 
 ```bash

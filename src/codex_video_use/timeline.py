@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from .utils import load_json, run
+from .utils import ffprobe_json, load_json, run
 
 
 BG = (18, 18, 24)
@@ -69,7 +69,9 @@ def _extract_frames(video: Path, start: float, end: float, frame_count: int, tem
     return outputs
 
 
-def _extract_waveform(video: Path, start: float, end: float, samples: int = 1400) -> np.ndarray:
+def _extract_waveform(
+    video: Path, start: float, end: float, samples: int = 1400, *, audio_track: int = 0,
+) -> np.ndarray:
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as handle:
         wav_path = Path(handle.name)
     try:
@@ -81,6 +83,8 @@ def _extract_waveform(video: Path, start: float, end: float, samples: int = 1400
                 f"{start:.3f}",
                 "-i",
                 str(video),
+                "-map",
+                f"0:a:{audio_track}",
                 "-t",
                 f"{end - start:.3f}",
                 "-vn",
@@ -112,10 +116,13 @@ def _extract_waveform(video: Path, start: float, end: float, samples: int = 1400
         wav_path.unlink(missing_ok=True)
 
 
-def _words_in_range(transcript_path: Path | None, start: float, end: float) -> list[dict]:
-    if transcript_path is None or not transcript_path.exists():
-        return []
-    payload = load_json(transcript_path)
+def _words_in_range(
+    transcript_path: Path | None, start: float, end: float, *, payload: dict | None = None,
+) -> list[dict]:
+    if payload is None:
+        if transcript_path is None or not transcript_path.exists():
+            return []
+        payload = load_json(transcript_path)
     words = []
     for word in payload.get("words", []):
         word_start = word.get("start")
@@ -164,12 +171,24 @@ def render_timeline_image(
     transcript_path: Path | None = None,
     frame_count: int = 10,
 ) -> Path:
+    resolved_transcript = transcript_path or _default_transcript_path(video)
+    payload = load_json(resolved_transcript) if resolved_transcript and resolved_transcript.exists() else {}
+    if not isinstance(payload, dict):
+        raise SystemExit(f"timeline transcript must be a JSON object: {resolved_transcript}")
+    audio_track = payload.get("source_audio_track", 0)
+    if type(audio_track) is not int or audio_track < 0:
+        raise SystemExit("timeline transcript source_audio_track must be a nonnegative integer")
+    audio_count = sum(stream.get("codec_type") == "audio" for stream in ffprobe_json(video).get("streams", []))
+    if audio_track >= audio_count:
+        raise SystemExit(
+            f"audio track {audio_track} is unavailable in {video.name}; found {audio_count} audio track(s). "
+            "Use a transcript for an existing audio track."
+        )
+    words = _words_in_range(resolved_transcript, start, end, payload=payload)
     with tempfile.TemporaryDirectory() as temp_dir_name:
         temp_dir = Path(temp_dir_name)
         frame_paths = _extract_frames(video, start, end, frame_count, temp_dir)
-        waveform = _extract_waveform(video, start, end)
-        resolved_transcript = transcript_path or _default_transcript_path(video)
-        words = _words_in_range(resolved_transcript, start, end)
+        waveform = _extract_waveform(video, start, end, audio_track=audio_track)
         silences = _silence_windows(words, start, end)
 
         header_font = _font(20)
