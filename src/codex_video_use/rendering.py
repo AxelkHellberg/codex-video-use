@@ -592,6 +592,9 @@ def render_edl(
     if not no_subtitles:
         if build_subtitles_flag:
             subtitles_path = build_master_srt(edl, edit_dir, edit_dir / "master.srt")
+            if subtitles_path.stat().st_size == 0:
+                print("no caption cues in the selected segments; rendering without subtitles")
+                subtitles_path = None
         elif "subtitles" in edl:
             subtitles_path = _resolve_subtitles_path(str(edl["subtitles"]), edit_dir)
 
