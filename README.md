@@ -134,6 +134,9 @@ codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/
 codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/edit/final.mp4 --build-subtitles
 ```
 
+When `--build-subtitles` finds no caption words in the selected segments, the
+render proceeds without burned captions and leaves an empty `master.srt` sidecar.
+
 Scan upstream:
 
 ```bash
