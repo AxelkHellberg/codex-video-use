@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from .rendering import HDR_TONEMAP_FILTER, _needs_hdr_tonemap
 from .utils import load_json, run
 
 
@@ -38,6 +39,12 @@ def _font(size: int) -> ImageFont.ImageFont:
 
 
 def _extract_frames(video: Path, start: float, end: float, frame_count: int, temp_dir: Path) -> list[Path]:
+    if _needs_hdr_tonemap(video):
+        # JPEG readers use the BT.601 YCbCr matrix. Convert the renderer's
+        # tone-mapped BT.709 pixels before Pillow decodes each thumbnail.
+        filters = [HDR_TONEMAP_FILTER, "scale=300:-2:out_color_matrix=bt601"]
+    else:
+        filters = ["scale=300:-2"]
     moments = []
     if frame_count <= 1:
         moments = [(start + end) / 2.0]
@@ -60,7 +67,7 @@ def _extract_frames(video: Path, start: float, end: float, frame_count: int, tem
                 "-q:v",
                 "3",
                 "-vf",
-                "scale=300:-2",
+                ",".join(filters),
                 str(output),
             ],
             quiet=True,
