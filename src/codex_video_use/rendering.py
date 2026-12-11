@@ -7,6 +7,12 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
+from .color import (
+    HDR_TONEMAP_FILTER,
+    HDR_TRANSFERS,
+    needs_hdr_tonemap as _needs_hdr_tonemap,
+    source_color_transfer as _source_color_transfer,
+)
 from .grading import resolve_filter
 from .utils import CommandFailure, ensure_dir, ffprobe_json, load_json, run
 
@@ -19,15 +25,6 @@ SUBTITLE_FORCE_STYLE = (
     "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
     "BorderStyle=1,Outline=2,Shadow=0,"
     "Alignment=2,MarginV=90"
-)
-HDR_TRANSFERS = {"smpte2084", "arib-std-b67"}
-HDR_TONEMAP_FILTER = (
-    "zscale=t=linear:npl=100,"
-    "format=gbrpf32le,"
-    "zscale=p=bt709,"
-    "tonemap=tonemap=hable:desat=0,"
-    "zscale=t=bt709:m=bt709:r=tv,"
-    "format=yuv420p"
 )
 CAPTION_TARGET_WORDS = 2
 CAPTION_MAX_WORDS = 3
@@ -128,33 +125,6 @@ def _fit_filter(source_path: Path, *, preview: bool) -> str:
         f"scale={target_width}:{target_height}:force_original_aspect_ratio=decrease,"
         f"pad={target_width}:{target_height}:(ow-iw)/2:(oh-ih)/2"
     )
-
-
-def _source_color_transfer(source_path: Path) -> str:
-    result = run(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-select_streams",
-            "v:0",
-            "-show_entries",
-            "stream=color_transfer",
-            "-of",
-            "default=noprint_wrappers=1:nokey=1",
-            str(source_path),
-        ],
-        capture_output=True,
-        check=False,
-        quiet=True,
-    )
-    if result.returncode != 0:
-        return ""
-    return (result.stdout or "").strip()
-
-
-def _needs_hdr_tonemap(source_path: Path) -> bool:
-    return _source_color_transfer(source_path) in HDR_TRANSFERS
 
 
 def _parse_fps_arg(value: str) -> str:

@@ -134,6 +134,19 @@ codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/
 codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/edit/final.mp4 --build-subtitles
 ```
 
+Grade a clip:
+
+```bash
+codex-video-use-grade /path/to/my-footage/clip.mp4 --filter neutral -o /path/to/my-footage/graded.mp4
+```
+
+Grading, like EDL rendering, converts sources tagged as PQ or HLG HDR to BT.709
+SDR before applying the selected preset or custom filter. This also applies with
+an empty `--filter`; exports use 8-bit H.264 rather than retaining HDR. The HDR
+conversion requires FFmpeg's `zscale` and `tonemap` filters. SDR sources keep the
+existing grading path. Standalone grading does not resize the clip unless the
+custom filter requests it.
+
 Grading exports use the first video stream and preserve every audio track by
 stream copy, including alternate languages or separate microphone recordings.
 Videos without audio are also supported. Choose an output container compatible

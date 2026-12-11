@@ -6,6 +6,7 @@ from pathlib import Path
 from subprocess import CompletedProcess
 
 import codex_video_use.rendering as rendering
+import codex_video_use.color as color
 
 
 def test_source_color_transfer_reads_ffprobe(monkeypatch) -> None:
@@ -15,7 +16,7 @@ def test_source_color_transfer_reads_ffprobe(monkeypatch) -> None:
         seen["command"] = command
         return CompletedProcess(command, 0, stdout="arib-std-b67\n", stderr="")
 
-    monkeypatch.setattr(rendering, "run", fake_run)
+    monkeypatch.setattr(color, "run", fake_run)
 
     color_transfer = rendering._source_color_transfer(Path("/tmp/clip.mp4"))
 

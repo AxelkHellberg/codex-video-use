@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from .color import HDR_TONEMAP_FILTER, needs_hdr_tonemap
 from .utils import run
 
 
@@ -20,7 +21,12 @@ def resolve_filter(name_or_filter: str | None) -> str:
 
 
 def apply_grade(input_path: Path, output_path: Path, *, filter_string: str) -> Path:
-    vf = resolve_filter(filter_string)
+    filters = []
+    if needs_hdr_tonemap(input_path):
+        filters.append(HDR_TONEMAP_FILTER)
+    grade = resolve_filter(filter_string)
+    if grade:
+        filters.append(grade)
     command = [
         "ffmpeg",
         "-y",
@@ -31,8 +37,8 @@ def apply_grade(input_path: Path, output_path: Path, *, filter_string: str) -> P
         "-map",
         "0:a?",
     ]
-    if vf:
-        command += ["-vf", vf]
+    if filters:
+        command += ["-vf", ",".join(filters)]
     command += [
         "-c:v",
         "libx264",
