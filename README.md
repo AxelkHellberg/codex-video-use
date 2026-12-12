@@ -127,6 +127,10 @@ Build a decision image:
 codex-video-use-timeline-view /path/to/my-footage/clip.mp4 12.0 18.0 -o /path/to/my-footage/edit/verify/cut-01.png
 ```
 
+The timeline output must differ from the source video and the selected explicit
+or automatically discovered transcript, including symbolic links and hard links.
+Existing decision images can still be replaced.
+
 Render from an EDL:
 
 ```bash
