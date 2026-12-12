@@ -164,11 +164,19 @@ def render_timeline_image(
     transcript_path: Path | None = None,
     frame_count: int = 10,
 ) -> Path:
+    resolved_transcript = transcript_path or _default_transcript_path(video)
+    for source in (video, resolved_transcript):
+        if source is None:
+            continue
+        if output_path.resolve() == source.resolve() or (
+            output_path.exists() and source.exists() and output_path.samefile(source)
+        ):
+            raise ValueError(f"timeline output must not overwrite an input: {source}")
+
     with tempfile.TemporaryDirectory() as temp_dir_name:
         temp_dir = Path(temp_dir_name)
         frame_paths = _extract_frames(video, start, end, frame_count, temp_dir)
         waveform = _extract_waveform(video, start, end)
-        resolved_transcript = transcript_path or _default_transcript_path(video)
         words = _words_in_range(resolved_transcript, start, end)
         silences = _silence_windows(words, start, end)
 
