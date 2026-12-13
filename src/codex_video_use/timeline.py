@@ -54,7 +54,7 @@ def _extract_frames(video: Path, start: float, end: float, frame_count: int, tem
                 "ffmpeg",
                 "-y",
                 "-ss",
-                f"{moment:.3f}",
+                f"{moment:.9f}",
                 "-i",
                 str(video),
                 "-frames:v",
