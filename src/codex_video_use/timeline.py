@@ -62,6 +62,8 @@ def _extract_frames(video: Path, start: float, end: float, frame_count: int, tem
                 f"{moment:.3f}",
                 "-i",
                 str(video),
+                "-map",
+                "0:v:0",
                 "-frames:v",
                 "1",
                 "-q:v",

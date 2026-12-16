@@ -127,6 +127,10 @@ Build a decision image:
 codex-video-use-timeline-view /path/to/my-footage/clip.mp4 12.0 18.0 -o /path/to/my-footage/edit/verify/cut-01.png
 ```
 
+Timeline thumbnails use the first video stream, including when another video
+stream is larger or marked as the default. HDR detection uses that same stream;
+PQ and HLG thumbnails are tone-mapped to SDR for viewing.
+
 Render from an EDL:
 
 ```bash
