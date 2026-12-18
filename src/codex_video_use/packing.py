@@ -112,6 +112,7 @@ def pack_edit_dir(edit_dir: Path, *, silence_threshold: float = 0.5, output: Pat
         duration = float(payload.get("duration_seconds") or (phrases[-1]["end"] if phrases else 0.0))
         items.append((path.stem, duration, phrases))
     destination = output or (edit_dir / "takes_packed.md")
+    destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(
         render_packed_markdown(items, silence_threshold=silence_threshold) + "\n",
         encoding="utf-8",
