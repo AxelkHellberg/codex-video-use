@@ -42,6 +42,7 @@ def apply_grade(input_path: Path, output_path: Path, *, filter_string: str) -> P
         "copy",
         str(output_path),
     ]
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     run(command)
     print(f"graded -> {output_path}")
     return output_path
