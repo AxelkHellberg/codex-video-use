@@ -121,6 +121,19 @@ Pack transcripts:
 codex-video-use-pack --edit-dir /path/to/my-footage/edit
 ```
 
+Packed phrases follow word start times even when transcript entries are stored
+out of order. Entries with equal start times retain their relative order, and
+the original transcript JSON is unchanged.
+
+Packing validates each transcript before replacing the report. Files must contain
+a JSON object with a `words` list; entries require string text and finite,
+nonnegative numeric `start` and `end` timestamps, with `end` at or after `start`.
+Spacing entries may omit text. Optional `duration_seconds` must also be a finite,
+nonnegative number. Filenames, word text and speaker labels must be representable
+in UTF-8. Invalid files produce an error naming the file and field;
+existing reports remain intact. Empty and manual transcripts without source
+metadata remain supported.
+
 Build a decision image:
 
 ```bash

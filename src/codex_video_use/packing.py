@@ -1,10 +1,60 @@
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 from typing import Any
 
 from .utils import load_json
+
+
+def _finite_nonnegative_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value) and value >= 0
+    except OverflowError:
+        return False
+
+
+def _load_packing_transcript(path: Path) -> dict[str, Any]:
+    def invalid(field: str, requirement: str) -> None:
+        raise SystemExit(f"invalid transcript {path}: {field} {requirement}")
+
+    def require_utf8(field: str, text: str) -> None:
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError:
+            invalid(field, "must be representable in UTF-8")
+
+    require_utf8("filename", path.stem)
+    try:
+        payload = load_json(path)
+    except (OSError, ValueError):
+        raise SystemExit(f"invalid transcript {path}: could not read UTF-8 JSON") from None
+    if not isinstance(payload, dict):
+        invalid("root", "must be a JSON object")
+    if not isinstance(payload.get("words"), list):
+        invalid("words", "must be a list")
+    for index, word in enumerate(payload["words"]):
+        field = f"words[{index}]"
+        if not isinstance(word, dict):
+            invalid(field, "must be an object")
+        # Spacing text is unused, so manual spacing entries may omit it.
+        if word.get("type") != "spacing" or "text" in word:
+            if not isinstance(word.get("text"), str):
+                invalid(f"{field}.text", "must be a string")
+            require_utf8(f"{field}.text", word["text"])
+        if word.get("speaker_id") is not None:
+            require_utf8(f"{field}.speaker_id", str(word["speaker_id"]))
+        for timestamp in ("start", "end"):
+            if not _finite_nonnegative_number(word.get(timestamp)):
+                invalid(f"{field}.{timestamp}", "must be a finite nonnegative JSON number")
+        if word["end"] < word["start"]:
+            invalid(f"{field}.end", "must be at or after start")
+    if "duration_seconds" in payload and not _finite_nonnegative_number(payload["duration_seconds"]):
+        invalid("duration_seconds", "must be a finite nonnegative JSON number")
+    return payload
 
 
 def _speaker_label(word: dict[str, Any]) -> str | None:
@@ -19,7 +69,7 @@ def _flush_phrase(bucket: list[dict[str, Any]], speaker: str | None) -> dict[str
     if not bucket:
         return None
     start = float(bucket[0]["start"])
-    end = float(bucket[-1]["end"])
+    end = max(float(word["end"]) for word in bucket)
     parts: list[str] = []
     for word in bucket:
         raw = str(word.get("text", "")).strip()
@@ -35,12 +85,13 @@ def _flush_phrase(bucket: list[dict[str, Any]], speaker: str | None) -> dict[str
 
 
 def group_words(words: list[dict[str, Any]], *, silence_threshold: float = 0.5) -> list[dict[str, Any]]:
+    """Group words in stable timestamp order without changing the input transcript."""
     phrases: list[dict[str, Any]] = []
     current: list[dict[str, Any]] = []
     current_speaker: str | None = None
-    last_end: float | None = None
+    covered_end: float | None = None
 
-    for word in words:
+    for word in sorted(words, key=lambda word: float(word.get("start", 0.0))):
         kind = word.get("type", "word")
         if kind == "spacing":
             gap = float(word.get("end", 0.0)) - float(word.get("start", 0.0))
@@ -54,7 +105,7 @@ def group_words(words: list[dict[str, Any]], *, silence_threshold: float = 0.5) 
 
         speaker = _speaker_label(word)
         start = float(word.get("start", 0.0))
-        if current and last_end is not None and start - last_end >= silence_threshold:
+        if current and covered_end is not None and start - covered_end >= silence_threshold:
             flushed = _flush_phrase(current, current_speaker)
             if flushed:
                 phrases.append(flushed)
@@ -67,8 +118,10 @@ def group_words(words: list[dict[str, Any]], *, silence_threshold: float = 0.5) 
             current = []
         if not current:
             current_speaker = speaker
+            covered_end = None
         current.append(word)
-        last_end = float(word.get("end", start))
+        end = float(word.get("end", start))
+        covered_end = end if covered_end is None else max(covered_end, end)
 
     flushed = _flush_phrase(current, current_speaker)
     if flushed:
@@ -107,15 +160,17 @@ def pack_edit_dir(edit_dir: Path, *, silence_threshold: float = 0.5, output: Pat
         raise SystemExit(f"no transcripts found in {transcripts_dir}")
     items = []
     for path in transcript_files:
-        payload = load_json(path)
-        phrases = group_words(payload.get("words", []), silence_threshold=silence_threshold)
-        duration = float(payload.get("duration_seconds") or (phrases[-1]["end"] if phrases else 0.0))
+        payload = _load_packing_transcript(path)
+        phrases = group_words(payload["words"], silence_threshold=silence_threshold)
+        duration = float(payload.get("duration_seconds") or max((phrase["end"] for phrase in phrases), default=0.0))
         items.append((path.stem, duration, phrases))
     destination = output or (edit_dir / "takes_packed.md")
-    destination.write_text(
-        render_packed_markdown(items, silence_threshold=silence_threshold) + "\n",
-        encoding="utf-8",
-    )
+    report = render_packed_markdown(items, silence_threshold=silence_threshold) + "\n"
+    try:
+        report.encode("utf-8")
+    except UnicodeEncodeError:
+        raise SystemExit("packed report must be representable in UTF-8") from None
+    destination.write_text(report, encoding="utf-8")
     print(f"packed transcripts -> {destination}")
     return destination
 
