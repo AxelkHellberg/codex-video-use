@@ -33,7 +33,10 @@ def test_timeline_range_uses_container_relative_video_bounds(
     monkeypatch.setattr(
         timeline, "run",
         lambda command, **kwargs: CompletedProcess(
-            command, 0, stdout=json.dumps({"streams": [stream], "format": container})
+            command, 0, stdout=json.dumps({
+                "streams": [stream], "format": container,
+                "packets": [{"pts_time": "2", "duration_time": "3"}],
+            })
         ),
     )
     extracted = []

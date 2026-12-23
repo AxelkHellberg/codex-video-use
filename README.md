@@ -130,10 +130,11 @@ codex-video-use-timeline-view /path/to/my-footage/clip.mp4 12.0 18.0 -o /path/to
 The timeline range must fit within the available video interval. Times are
 relative to the container start, as with FFmpeg input seeking. A delayed video
 stream cannot supply frames before it starts; its end is its start offset plus
-its duration. The first video stream's duration is used when available, with
-container duration as a fallback. Inputs without a video stream or a known
-finite positive interval are rejected. If stream duration is unavailable,
-container duration can overestimate the video end when another stream is longer.
+its duration. The first video stream's duration is used when available. Otherwise
+FFprobe scans that stream's packet timestamps and durations, so a longer audio
+track cannot extend the accepted video interval. This extra probe can read the
+whole file. Inputs without a video stream or a known finite positive interval
+are rejected.
 
 Render from an EDL:
 

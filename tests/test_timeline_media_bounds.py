@@ -12,11 +12,15 @@ from codex_video_use.utils import run
 @pytest.mark.parametrize("stream,container,expected", [
     ("1.125", "3", 1.125), ("N/A", "2.25", 2.25), (None, "0.0009", 0.0009),
 ])
-def test_duration_prefers_video_stream_then_container(monkeypatch, stream, container, expected):
-    monkeypatch.setattr(timeline, "run", lambda command, **kw: CompletedProcess(
-        command, 0, stdout=json.dumps({"streams": [{"duration": stream}],
-                                      "format": {"duration": container}})))
-    assert timeline._timeline_video_bounds(Path("source.mkv")) == (0.0, expected)
+def test_duration_prefers_video_stream_then_packets(monkeypatch, stream, container, expected):
+    def probe(command, **kwargs):
+        data = ({"packets": [{"pts_time": "0", "duration_time": str(expected)}]}
+                if "-show_packets" in command else
+                {"streams": [{"duration": stream}], "format": {"duration": container}})
+        return CompletedProcess(command, 0, stdout=json.dumps(data))
+
+    monkeypatch.setattr(timeline, "run", probe)
+    assert timeline._timeline_video_bounds(Path("source.mkv")) == (0.0, expected, 0.000001)
 
 
 @pytest.mark.parametrize("metadata", [
@@ -33,7 +37,7 @@ def test_no_video_or_unknown_duration_stops(monkeypatch, metadata):
 
 @pytest.mark.parametrize("start,end", [(0, 2), (1, 2), (2, 3)])
 def test_range_beyond_video_fails_before_extraction(tmp_path, monkeypatch, start, end):
-    monkeypatch.setattr(timeline, "_timeline_video_bounds", lambda path: (0.0, 1.0), raising=False)
+    monkeypatch.setattr(timeline, "_timeline_video_bounds", lambda path: (0.0, 1.0, 0.000001), raising=False)
     monkeypatch.setattr(timeline, "_extract_frames", lambda *a: pytest.fail("frame extraction started"))
     monkeypatch.setattr(timeline, "_extract_waveform", lambda *a: pytest.fail("audio extraction started"))
     output = tmp_path / "new" / "timeline.png"
