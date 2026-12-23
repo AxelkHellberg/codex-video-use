@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import json
+import math
 import tempfile
 import wave
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -155,6 +158,67 @@ def _silence_windows(words: list[dict], start: float, end: float, threshold: flo
     return result
 
 
+def _timeline_video_bounds(video: Path) -> tuple[float, float, float]:
+    result = run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "stream=duration,start_time,time_base:format=duration,start_time", "-of", "json", str(video)],
+        capture_output=True, quiet=True,
+    )
+    metadata = json.loads(result.stdout)
+    streams = metadata.get("streams") or []
+    if not streams:
+        raise ValueError("timeline input must contain a video stream")
+
+    def finite_number(value) -> float | None:
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        return number if math.isfinite(number) else None
+
+    stream, container = streams[0], metadata.get("format") or {}
+    # Input -ss seeks relative to the container start, not the video start.
+    container_start = finite_number(container.get("start_time")) or 0.0
+    video_start = finite_number(stream.get("start_time"))
+    if video_start is None:
+        video_start = container_start
+    offset = video_start - container_start
+    first_video_time = max(0.0, offset)
+    duration = finite_number(stream.get("duration"))
+    if duration is not None and duration > 0:
+        endpoint = duration + offset
+        if math.isfinite(endpoint) and endpoint > first_video_time:
+            return first_video_time, endpoint, 0.000001
+
+    # Some containers omit stream duration. A longer audio track makes the
+    # container duration unsuitable, so inspect the selected video's packets.
+    result = run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_packets",
+         "-show_entries", "packet=pts_time,duration_time", "-of", "json", str(video)],
+        capture_output=True, quiet=True,
+    )
+    intervals = []
+    for packet in json.loads(result.stdout).get("packets", []):
+        timestamp = finite_number(packet.get("pts_time"))
+        packet_duration = finite_number(packet.get("duration_time"))
+        if timestamp is not None and packet_duration is not None and packet_duration > 0:
+            endpoint = timestamp + packet_duration
+            if math.isfinite(endpoint):
+                intervals.append((timestamp - container_start, endpoint - container_start))
+    if intervals:
+        first_video_time = max(0.0, min(start for start, _ in intervals))
+        endpoint = max(end for _, end in intervals)
+        if endpoint > first_video_time:
+            try:
+                tick = float(Fraction(stream.get("time_base", "1/1000000")))
+            except (TypeError, ValueError, ZeroDivisionError, OverflowError):
+                tick = 0.000001
+            # Packet durations can lose one time-base tick (e.g. 24 fps in MKV).
+            precision = max(0.000001, tick) if math.isfinite(tick) and tick > 0 else 0.000001
+            return first_video_time, endpoint, precision
+    raise ValueError("could not determine a finite positive video duration")
+
+
 def render_timeline_image(
     video: Path,
     start: float,
@@ -164,6 +228,15 @@ def render_timeline_image(
     transcript_path: Path | None = None,
     frame_count: int = 10,
 ) -> Path:
+    if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+        raise ValueError("timeline range must be finite and satisfy 0 <= start < end")
+    if isinstance(frame_count, bool) or not isinstance(frame_count, int) or frame_count < 1:
+        raise ValueError("frame_count must be a positive integer")
+    video_start, video_end, precision = _timeline_video_bounds(video)
+    if start + precision < video_start or start >= video_end or end > video_end + precision:
+        raise ValueError(
+            f"timeline range lies outside video duration interval ({video_start:g}–{video_end:g}s)"
+        )
     with tempfile.TemporaryDirectory() as temp_dir_name:
         temp_dir = Path(temp_dir_name)
         frame_paths = _extract_frames(video, start, end, frame_count, temp_dir)
