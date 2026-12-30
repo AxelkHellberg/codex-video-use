@@ -28,7 +28,10 @@ It is designed around a simple idea:
 
 - Python 3.11+
 - `ffmpeg` and `ffprobe`
-- An ElevenLabs API key in `.env` or the environment as `ELEVENLABS_API_KEY`
+- An ElevenLabs API key in `.env` or the environment as `ELEVENLABS_API_KEY` for new transcriptions
+
+The transcription commands reuse current cached transcripts without an API key.
+Missing or stale caches still require credentials before audio extraction or upload.
 
 Optional:
 
