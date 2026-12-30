@@ -10,7 +10,6 @@ from .timeline import build_timeline_parser, render_timeline_image
 from .transcription import (
     build_transcribe_batch_parser,
     build_transcribe_parser,
-    resolve_api_key,
     transcribe_batch,
     transcribe_one,
 )
@@ -20,11 +19,9 @@ def transcribe_main() -> int:
     args = build_transcribe_parser().parse_args()
     source = args.source.resolve()
     edit_dir = (args.edit_dir or (source.parent / "edit")).resolve()
-    api_key = resolve_api_key(source.parent)
     transcribe_one(
         source,
         edit_dir=edit_dir,
-        api_key=api_key,
         language=args.language,
         num_speakers=args.num_speakers,
         audio_track=args.audio_track,

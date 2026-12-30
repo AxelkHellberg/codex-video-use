@@ -186,7 +186,7 @@ def transcribe_one(
     source: Path,
     *,
     edit_dir: Path,
-    api_key: str,
+    api_key: str | None = None,
     language: str | None = None,
     num_speakers: int | None = None,
     audio_track: int = 0,
@@ -204,6 +204,9 @@ def transcribe_one(
     if transcript_is_current(output_path, source, audio_track=audio_track):
         print(f"cached: {output_path.name}")
         return output_path
+
+    if api_key is None:
+        api_key = resolve_api_key(source.parent)
 
     if track_count > 1:
         print(f"using audio track {audio_track + 1} of {track_count} for {source.name}")
@@ -254,7 +257,6 @@ def transcribe_batch(
     if not targets:
         raise SystemExit(f"no supported media files found in {directory}")
     resolved_edit_dir = (edit_dir or (directory / "edit")).resolve()
-    api_key = resolve_api_key(directory)
     outputs: list[Path] = []
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         futures = {
@@ -262,7 +264,6 @@ def transcribe_batch(
                 transcribe_one,
                 target,
                 edit_dir=resolved_edit_dir,
-                api_key=api_key,
                 language=language,
                 num_speakers=num_speakers,
                 audio_track=audio_track,
