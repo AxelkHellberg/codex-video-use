@@ -134,6 +134,12 @@ codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/
 codex-video-use-render /path/to/my-footage/edit/edl.json -o /path/to/my-footage/edit/final.mp4 --build-subtitles
 ```
 
+Generated subtitles follow each rendered segment's actual position in the
+concatenated video, including whole-frame cut rounding and container timestamp
+shifts. Building them scans video packet metadata in the intermediate clips and
+base video; memory use grows with the number of encoded pictures. Explicit
+subtitle files and overlay times retain their existing EDL clock.
+
 Scan upstream:
 
 ```bash

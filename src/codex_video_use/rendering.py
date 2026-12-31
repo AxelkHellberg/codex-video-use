@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 from fractions import Fraction
 from pathlib import Path
@@ -267,12 +268,59 @@ def _srt_time(seconds: float) -> str:
     return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
 
 
-def build_master_srt(edl: dict[str, Any], edit_dir: Path, output_path: Path) -> Path:
+def _video_packet_clock(path: Path) -> tuple[list[Fraction], Fraction]:
+    """Read the clock of our encoded H.264 pictures without decoding them."""
+    result = run(
+        [
+            "ffprobe", "-v", "error", "-select_streams", "v:0",
+            "-show_packets", "-show_entries",
+            "stream=time_base:packet=pts:format=start_time", "-of", "json", str(path),
+        ],
+        capture_output=True,
+        quiet=True,
+    )
+    try:
+        payload = json.loads(result.stdout)
+        time_base = Fraction(payload["streams"][0]["time_base"])
+        timestamps = [int(packet["pts"]) * time_base for packet in payload["packets"]]
+        start = Fraction(payload["format"]["start_time"])
+        if not timestamps or time_base <= 0:
+            raise ValueError("missing video clock")
+    except (KeyError, IndexError, TypeError, ValueError, ZeroDivisionError) as exc:
+        raise RuntimeError(f"cannot determine rendered video clock for {path}") from exc
+    return timestamps, start
+
+
+def _rendered_segment_offsets(segment_paths: list[Path], base_path: Path) -> list[float]:
+    # Stream-copy concat retains each segment's encoded picture packets. Their
+    # actual PTS includes whole-frame duration rounding and any container/audio
+    # timestamp shift. Summing requested cut lengths cannot recover that clock.
+    counts = [len(_video_packet_clock(path)[0]) for path in segment_paths]
+    timestamps, start = _video_packet_clock(base_path)
+    if sum(counts) != len(timestamps):
+        raise RuntimeError("concatenated video packet count differs from rendered segments")
+    offsets = []
+    position = 0
+    for count in counts:
+        # H.264 B pictures need not arrive in presentation order within a file.
+        offsets.append(float(min(timestamps[position:position + count]) - start))
+        position += count
+    return offsets
+
+
+def build_master_srt(
+    edl: dict[str, Any], edit_dir: Path, output_path: Path,
+    *, segment_offsets: list[float] | None = None,
+) -> Path:
     segments = _segment_list(edl)
+    if segment_offsets is not None and len(segment_offsets) != len(segments):
+        raise ValueError("one rendered offset is required for each EDL segment")
     sources = _source_map(edl, edit_dir)
     offset = 0.0
     cues: list[tuple[float, float, str]] = []
-    for segment in segments:
+    for segment_index, segment in enumerate(segments):
+        if segment_offsets is not None:
+            offset = segment_offsets[segment_index]
         transcript_path = edit_dir / "transcripts" / f"{segment['source']}.json"
         if not transcript_path.exists():
             source_stem = sources[segment["source"]].stem
@@ -295,6 +343,18 @@ def build_master_srt(edl: dict[str, Any], edit_dir: Path, output_path: Path) -> 
             out_end = offset + (local_end - float(segment["start"]))
             if out_end <= out_start:
                 out_end = out_start + 0.35
+            if segment_offsets is not None:
+                # SRT has millisecond precision. Enclose the actual interval so
+                # rounding a frame's PTS upward cannot hide its first caption.
+                out_start = math.floor(out_start * 1000) / 1000
+                out_end = math.ceil(out_end * 1000) / 1000
+                if segment_index + 1 < len(segment_offsets):
+                    # A fractional-millisecond boundary must stay exclusive of
+                    # the next take's first picture, even after SRT rounding.
+                    next_start = segment_offsets[segment_index + 1]
+                    out_end = min(out_end, math.floor(next_start * 1000) / 1000)
+                if out_end <= out_start:
+                    continue
             text = " ".join(str(item["text"]).strip() for item in chunk).upper()
             cues.append((out_start, out_end, text))
         offset += float(segment["end"]) - float(segment["start"])
@@ -592,7 +652,10 @@ def render_edl(
     subtitles_path: Path | None = None
     if not no_subtitles:
         if build_subtitles_flag:
-            subtitles_path = build_master_srt(edl, edit_dir, edit_dir / "master.srt")
+            subtitles_path = build_master_srt(
+                edl, edit_dir, edit_dir / "master.srt",
+                segment_offsets=_rendered_segment_offsets(rendered_segments, base_path),
+            )
         elif "subtitles" in edl:
             subtitles_path = _resolve_subtitles_path(str(edl["subtitles"]), edit_dir)
 
